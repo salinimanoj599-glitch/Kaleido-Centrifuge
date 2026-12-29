@@ -156,9 +156,173 @@
     }
   }
 
+  function drawRoseWindow(ringRadius) {
+    const slice = (Math.PI * 2) / state.symmetry;
+    const walkwayInner = ringRadius * 0.16;
+    const walkwayOuter = ringRadius * 0.30;
+    const midRing = ringRadius * 0.62;
+    const collectorInner = ringRadius * 0.84;
+    const collectorOuter = ringRadius * 0.98;
+
+    const glassPalette = [
+      "rgba(56, 189, 248, 0.16)",
+      "rgba(168, 85, 247, 0.15)",
+      "rgba(236, 72, 153, 0.14)",
+      "rgba(250, 204, 21, 0.12)",
+    ];
+
+    ctx.save();
+    ctx.rotate(state.rotation);
+
+    // 1. Stained-glass symmetry sectors
+    for (let s = 0; s < state.symmetry; s++) {
+      const a0 = s * slice;
+      const a1 = a0 + slice;
+
+      // Inner petal wedge
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a0) * walkwayOuter, Math.sin(a0) * walkwayOuter);
+      ctx.arc(0, 0, midRing, a0, a1);
+      ctx.arc(0, 0, walkwayOuter, a1, a0, true);
+      ctx.closePath();
+      ctx.fillStyle = glassPalette[s % glassPalette.length];
+      ctx.fill();
+
+      // Outer petal wedge
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a0) * midRing, Math.sin(a0) * midRing);
+      ctx.arc(0, 0, collectorInner, a0, a1);
+      ctx.arc(0, 0, midRing, a1, a0, true);
+      ctx.closePath();
+      ctx.fillStyle = glassPalette[(s + 2) % glassPalette.length];
+      ctx.fill();
+    }
+
+    // 2. Outer collector ring base track
+    ctx.beginPath();
+    ctx.arc(0, 0, collectorOuter, 0, Math.PI * 2);
+    ctx.arc(0, 0, collectorInner, 0, Math.PI * 2, true);
+    ctx.closePath();
+    ctx.fillStyle = "rgba(15, 23, 42, 0.55)";
+    ctx.fill();
+
+    // 3. Distinguishable Collector Zones (emerald/cyan) vs Hazards (crimson/amber)
+    for (let s = 0; s < state.symmetry; s++) {
+      const a0 = s * slice;
+      const pad = slice * 0.14;
+      const isCollector = s % 2 === 0;
+
+      ctx.beginPath();
+      ctx.arc(0, 0, collectorOuter - 2, a0 + pad, a0 + slice - pad);
+      ctx.arc(0, 0, collectorInner + 2, a0 + slice - pad, a0 + pad, true);
+      ctx.closePath();
+
+      if (isCollector) {
+        ctx.fillStyle = "rgba(16, 185, 129, 0.32)";
+        ctx.fill();
+        ctx.strokeStyle = "rgba(110, 231, 183, 0.85)";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // Inner tick marker for collector zone
+        const mid = a0 + slice * 0.5;
+        ctx.beginPath();
+        ctx.arc(
+          Math.cos(mid) * ((collectorInner + collectorOuter) * 0.5),
+          Math.sin(mid) * ((collectorInner + collectorOuter) * 0.5),
+          4,
+          0,
+          Math.PI * 2
+        );
+        ctx.fillStyle = "#6ee7b7";
+        ctx.fill();
+      } else {
+        ctx.fillStyle = "rgba(239, 68, 68, 0.28)";
+        ctx.fill();
+        ctx.strokeStyle = "rgba(252, 165, 165, 0.85)";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // Hazard diamond crystal at mid-ring lane center
+        const mid = a0 + slice * 0.5;
+        const hx = Math.cos(mid) * (midRing + (collectorInner - midRing) * 0.5);
+        const hy = Math.sin(mid) * (midRing + (collectorInner - midRing) * 0.5);
+        ctx.save();
+        ctx.translate(hx, hy);
+        ctx.rotate(mid);
+        ctx.beginPath();
+        ctx.moveTo(9, 0);
+        ctx.lineTo(0, 6);
+        ctx.lineTo(-9, 0);
+        ctx.lineTo(0, -6);
+        ctx.closePath();
+        ctx.fillStyle = "rgba(248, 113, 113, 0.85)";
+        ctx.fill();
+        ctx.strokeStyle = "#fde68a";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    // 4. Central walkway ring (warm gold/stone sanctuary)
+    ctx.beginPath();
+    ctx.arc(0, 0, walkwayOuter, 0, Math.PI * 2);
+    ctx.arc(0, 0, walkwayInner, 0, Math.PI * 2, true);
+    ctx.closePath();
+    ctx.fillStyle = "rgba(245, 208, 120, 0.14)";
+    ctx.fill();
+    ctx.strokeStyle = "rgba(253, 224, 71, 0.5)";
+    ctx.lineWidth = 1.75;
+    ctx.stroke();
+
+    // Inner hub rosette
+    ctx.beginPath();
+    ctx.arc(0, 0, walkwayInner, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
+    ctx.fill();
+    ctx.strokeStyle = "rgba(103, 232, 249, 0.45)";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // 5. Clear radial lane boundaries (lead caming spokes)
+    for (let s = 0; s < state.symmetry; s++) {
+      const a = s * slice;
+      const cos = Math.cos(a);
+      const sin = Math.sin(a);
+
+      // Dark lead line
+      ctx.beginPath();
+      ctx.moveTo(cos * walkwayInner, sin * walkwayInner);
+      ctx.lineTo(cos * collectorOuter, sin * collectorOuter);
+      ctx.strokeStyle = "rgba(7, 8, 15, 0.9)";
+      ctx.lineWidth = 4;
+      ctx.stroke();
+
+      // Subtle luminous bevel
+      ctx.beginPath();
+      ctx.moveTo(cos * walkwayInner, sin * walkwayInner);
+      ctx.lineTo(cos * collectorOuter, sin * collectorOuter);
+      ctx.strokeStyle = "rgba(226, 232, 240, 0.35)";
+      ctx.lineWidth = 1.25;
+      ctx.stroke();
+    }
+
+    // Concentric lead-caming divider rings
+    [walkwayInner, walkwayOuter, midRing, collectorInner, collectorOuter].forEach((r, idx) => {
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.strokeStyle = idx === 4 ? "rgba(103, 232, 249, 0.4)" : "rgba(226, 232, 240, 0.25)";
+      ctx.lineWidth = idx === 4 ? 2 : 1.25;
+      ctx.stroke();
+    });
+
+    ctx.restore();
+  }
+
   function render() {
     // Subtle trail fade
-    ctx.fillStyle = "rgba(7, 8, 15, 0.14)";
+    ctx.fillStyle = "rgba(7, 8, 15, 0.22)";
     ctx.fillRect(0, 0, state.width, state.height);
 
     const ringRadius = Math.min(state.width, state.height) * 0.48;
@@ -166,14 +330,9 @@
     ctx.save();
     ctx.translate(state.cx, state.cy);
 
-    // Outer centrifuge guide ring
-    ctx.beginPath();
-    ctx.arc(0, 0, ringRadius, 0, Math.PI * 2);
-    ctx.strokeStyle = "rgba(103, 232, 249, 0.16)";
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
+    drawRoseWindow(ringRadius);
 
-    // Kaleidoscopic mirrored slices
+    // Kaleidoscopic mirrored slices for particles
     ctx.rotate(state.rotation);
     const slice = (Math.PI * 2) / state.symmetry;
 
