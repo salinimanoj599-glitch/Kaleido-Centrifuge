@@ -42,6 +42,17 @@
     canvas.height = Math.floor(state.height * state.dpr);
     ctx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
 
+    const maxRadius = Math.min(state.width, state.height) * 0.48;
+    for (let i = 0; i < state.particles.length; i++) {
+      const p = state.particles[i];
+      const dist = Math.hypot(p.x, p.y);
+      if (dist > maxRadius && dist > 0) {
+        const scale = maxRadius / dist;
+        p.x *= scale;
+        p.y *= scale;
+      }
+    }
+
     ctx.fillStyle = "#07080f";
     ctx.fillRect(0, 0, state.width, state.height);
   }
@@ -77,6 +88,17 @@
         i * 4
       );
     }
+    const maxRadius = Math.min(state.width, state.height) * 0.48;
+    for (let i = 0; i < state.particles.length; i++) {
+      const p = state.particles[i];
+      const dist = Math.hypot(p.x, p.y);
+      if (dist > maxRadius && dist > 0) {
+        const scale = maxRadius / dist;
+        p.x *= scale;
+        p.y *= scale;
+      }
+    }
+
     ctx.fillStyle = "#07080f";
     ctx.fillRect(0, 0, state.width, state.height);
   }
@@ -244,6 +266,14 @@
   });
 
   window.addEventListener("resize", resize);
+
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) {
+      state.lastTime = 0;
+      state.fpsAccum = 0;
+      state.fpsFrames = 0;
+    }
+  });
 
   resize();
   seedSimulation();
