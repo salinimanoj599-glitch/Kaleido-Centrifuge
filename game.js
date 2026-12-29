@@ -19,6 +19,7 @@
   const spinInput = document.getElementById("spinInput");
   const spinValueEl = document.getElementById("spinValue");
 
+  const controlHintEl = document.getElementById("controlHint");
   const overlay = document.getElementById("overlay");
   const overlayTitle = document.getElementById("overlayTitle");
   const overlaySubtitle = document.getElementById("overlaySubtitle");
@@ -47,10 +48,9 @@
     {
       level: 1,
       symmetry: 8,
-      spinSpeed: 1.0,
+      spinSpeed: 0.7,
       units: [
-        { lane: 0, spinSpeed: 1.0, angularVelocity: 0.35, shardCount: 8, active: true },
-        { lane: 1, spinSpeed: 0.7, angularVelocity: -0.25, shardCount: 4, active: true },
+        { lane: 0, spinSpeed: 0.7, angularVelocity: 0.25, shardCount: 8, active: true },
       ],
     },
     {
@@ -122,6 +122,7 @@
     overload: 0,
     collected: 0,
     collectedByType: { Ruby: 0, Sapphire: 0, Emerald: 0, Amethyst: 0 },
+    guideStep: 1,
     particles: [],
     maxParticles: 240,
     pointerDown: false,
@@ -191,6 +192,8 @@
     state.overload = 0;
     state.collected = 0;
     state.collectedByType = { Ruby: 0, Sapphire: 0, Emerald: 0, Amethyst: 0 };
+    state.guideStep = 1;
+    updateGuideHint();
     symmetryInput.value = String(state.symmetry);
     symmetryValueEl.textContent = String(state.symmetry);
     spinInput.value = String(state.spinSpeed);
@@ -326,12 +329,42 @@
     }, 350);
   }
 
+  function updateGuideHint() {
+    if (!controlHintEl) return;
+    if (state.level !== 1) {
+      controlHintEl.textContent =
+        "Keys: A/D rotate · W/S spin · Q/E symmetry · P pause | Mouse: click/drag inject · wheel spin";
+      return;
+    }
+    if (state.guideStep === 1) {
+      controlHintEl.textContent =
+        "Step 1/3 (Spin): Adjust spin speed with W/S, mouse wheel, or the Spin slider.";
+    } else if (state.guideStep === 2) {
+      controlHintEl.textContent =
+        "Step 2/3 (Shards): Click or drag on the canvas to release mixed ores into the shards.";
+    } else if (state.guideStep === 3) {
+      controlHintEl.textContent =
+        "Step 3/3 (Alignment): Rotate with A/D (or Q/E symmetry) to align the axis & route ores.";
+    } else {
+      controlHintEl.textContent =
+        "Guided complete — route Ruby, Sapphire, Emerald & Amethyst ores to matching outer collectors.";
+    }
+  }
+
+  function advanceGuide(completedStep) {
+    if (state.level === 1 && state.guideStep === completedStep) {
+      state.guideStep = completedStep + 1;
+      updateGuideHint();
+    }
+  }
+
   function setSymmetry(nextValue) {
     const clamped = clamp(Math.round(nextValue), LIMITS.symmetryMin, LIMITS.symmetryMax);
     state.symmetry = clamped;
     symmetryInput.value = String(clamped);
     symmetryValueEl.textContent = String(clamped);
     flashControl(symmetryControl);
+    advanceGuide(3);
   }
 
   function setSpinSpeed(nextValue) {
@@ -340,6 +373,7 @@
     spinInput.value = String(clamped);
     spinValueEl.textContent = `${clamped.toFixed(1)}x`;
     flashControl(spinControl);
+    advanceGuide(1);
   }
 
   const heldKeys = new Set();
@@ -351,6 +385,7 @@
     if (rotLeft !== rotRight) {
       const dir = rotRight ? 1 : -1;
       state.rotation += dir * dt * 1.4;
+      advanceGuide(3);
     }
 
     state.hueBase = (state.hueBase + dt * 18) % 360;
@@ -728,10 +763,11 @@
     const x = clientX - state.cx;
     const y = clientY - state.cy;
     for (let i = 0; i < 3; i++) {
-      const a = Math.random() * Math.PI * 2;
-      const spd = 25 + Math.random() * 65;
-      spawnParticle(x, y, Math.cos(a) * spd, Math.sin(a) * spd, i * 18);
+      const a = rng() * Math.PI * 2;
+      const spd = 25 + rng() * 65;
+      spawnParticle(x, y, Math.cos(a) * spd, Math.sin(a) * spd, i);
     }
+    advanceGuide(2);
   }
 
   canvas.addEventListener("pointerdown", (e) => {
