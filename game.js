@@ -61,15 +61,15 @@
       level: 2,
       symmetry: 10,
       spinSpeed: 1.0,
-      safeToleranceDeg: 12,
-      overloadRiseRate: 22,
-      timeLimitSec: 120,
+      safeToleranceDeg: 10,
+      overloadRiseRate: 24,
+      timeLimitSec: 95,
       objectives: { Ruby: 2, Sapphire: 2, Emerald: 2, Amethyst: 2 },
       units: [
         {
           lane: 0,
-          spinSpeed: 1.1,
-          angularVelocity: 0.35,
+          spinSpeed: 1.15,
+          angularVelocity: 0.38,
           shardCount: 10,
           innerRadiusRatio: 0.32,
           outerRadiusRatio: 0.58,
@@ -78,8 +78,8 @@
         },
         {
           lane: 1,
-          spinSpeed: 0.85,
-          angularVelocity: -0.28,
+          spinSpeed: 0.9,
+          angularVelocity: -0.32,
           shardCount: 10,
           innerRadiusRatio: 0.60,
           outerRadiusRatio: 0.82,
@@ -552,8 +552,9 @@
       state.overload = clamp(state.overload - ALIGNMENT.overloadDecayRate * dt, 0, 100);
     }
 
-    // Predictable central walkway sentry patrols & state transitions
-    const noiseLevel = state.misalignmentSeverity * 65 + (state.overload / 100) * 55;
+    // Predictable central walkway sentry patrols & noise-based stealth transitions
+    const spinNoise = Math.max(0, state.spinSpeed - 0.8) * 18;
+    const noiseLevel = state.misalignmentSeverity * 60 + (state.overload / 100) * 45 + spinNoise;
     for (let i = 0; i < state.sentries.length; i++) {
       const sentry = state.sentries[i];
       if (sentry.state === SENTRY_STATES.RESET) {
@@ -566,14 +567,15 @@
       }
 
       sentry.angle += sentry.direction * sentry.speed * dt;
-      if (noiseLevel > 28) {
-        sentry.alertMeter = clamp(sentry.alertMeter + (noiseLevel - 20) * 0.6 * dt, 0, 100);
+      if (noiseLevel > 24) {
+        sentry.alertMeter = clamp(sentry.alertMeter + (noiseLevel - 18) * 0.65 * dt, 0, 100);
       } else {
-        sentry.alertMeter = clamp(sentry.alertMeter - 22 * dt, 0, 100);
+        sentry.alertMeter = clamp(sentry.alertMeter - 24 * dt, 0, 100);
       }
 
       if (sentry.alertMeter >= 70) {
         sentry.state = SENTRY_STATES.ALERT;
+        state.overload = clamp(state.overload + 6 * dt, 0, 100);
       } else if (sentry.alertMeter >= 30) {
         sentry.state = SENTRY_STATES.SUSPICIOUS;
       } else {
