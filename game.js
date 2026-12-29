@@ -468,6 +468,12 @@
 
     if (state.overload >= 100 && state.mode === STATES.PLAYING) {
       setState(STATES.GAME_OVER);
+    } else if (state.overload >= 65 && state.mode === STATES.PLAYING && controlHintEl && !routeFeedbackTimer) {
+      controlHintEl.textContent = "WARNING: Overload rising — align axis (A/D or Q/E) to recover!";
+      controlHintEl.style.color = "#fca5a5";
+    } else if (state.overload < 60 && controlHintEl && !routeFeedbackTimer && controlHintEl.style.color) {
+      controlHintEl.style.color = "";
+      updateGuideHint();
     }
 
     const maxRadius = Math.min(state.width, state.height) * 0.48;
@@ -740,6 +746,16 @@
       ctx.lineWidth = idx === 4 ? 2 : 1.25;
       ctx.stroke();
     });
+
+    // Outer danger telegraph ring when overload is high
+    if (state.overload >= 65) {
+      const pulse = 0.35 + 0.35 * Math.sin(state.elapsedTime * 10);
+      ctx.beginPath();
+      ctx.arc(0, 0, collectorOuter + 6, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(248, 113, 113, ${pulse.toFixed(2)})`;
+      ctx.lineWidth = 4;
+      ctx.stroke();
+    }
 
     ctx.restore();
   }
