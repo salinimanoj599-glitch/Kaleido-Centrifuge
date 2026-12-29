@@ -240,6 +240,8 @@
     const config = LEVEL_CONFIGS[state.level - 1] || LEVEL_CONFIGS[0];
     state.symmetry = config.symmetry;
     state.spinSpeed = config.spinSpeed;
+    state.rotation = 0;
+    heldKeys.clear();
     state.units = config.units.map((u) => createCentrifugeUnit(u));
     const sentryCount = state.level === 1 ? 1 : state.level;
     state.sentries = Array.from({ length: sentryCount }, (_, i) =>
