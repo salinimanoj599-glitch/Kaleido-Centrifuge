@@ -60,12 +60,13 @@
     {
       level: 2,
       symmetry: 10,
-      spinSpeed: 1.3,
+      spinSpeed: 1.0,
+      safeToleranceDeg: 12,
+      overloadRiseRate: 22,
       objectives: { Ruby: 4, Sapphire: 4, Emerald: 4, Amethyst: 4 },
       units: [
-        { lane: 0, spinSpeed: 1.2, angularVelocity: 0.45, shardCount: 10, active: true },
-        { lane: 1, spinSpeed: 0.9, angularVelocity: -0.35, shardCount: 5, active: true },
-        { lane: 2, spinSpeed: 0.6, angularVelocity: 0.25, shardCount: 5, active: true },
+        { lane: 0, spinSpeed: 1.1, angularVelocity: 0.35, shardCount: 10, innerRadiusRatio: 0.32, outerRadiusRatio: 0.58, active: true },
+        { lane: 1, spinSpeed: 0.85, angularVelocity: -0.28, shardCount: 10, innerRadiusRatio: 0.60, outerRadiusRatio: 0.82, active: true },
       ],
     },
     {
@@ -99,6 +100,11 @@
         ],
       },
       lane: config.lane ?? 0,
+      collected: 0,
+      collectedByType: { Ruby: 0, Sapphire: 0, Emerald: 0, Amethyst: 0 },
+      targetAlignment: 0,
+      currentOffset: 0,
+      misalignmentSeverity: 0,
       active: config.active ?? true,
     };
   }
@@ -536,6 +542,11 @@
           p.state = "collected";
           state.collected += 1;
           state.collectedByType[p.type] = (state.collectedByType[p.type] || 0) + 1;
+          const activeUnit = state.units[sector % state.units.length];
+          if (activeUnit) {
+            activeUnit.collected += 1;
+            activeUnit.collectedByType[p.type] = (activeUnit.collectedByType[p.type] || 0) + 1;
+          }
           state.score += 100;
           showRouteFeedback(`Correct: ${p.type} routed (+100)!`, true);
           state.particles.splice(i, 1);
