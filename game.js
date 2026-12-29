@@ -3,14 +3,40 @@
   const ctx = canvas.getContext("2d");
 
   const statusBadge = document.getElementById("statusBadge");
+  const levelDisplayEl = document.getElementById("levelDisplay");
   const particleCountEl = document.getElementById("particleCount");
   const fpsCountEl = document.getElementById("fpsCount");
   const toggleRunBtn = document.getElementById("toggleRunBtn");
   const resetBtn = document.getElementById("resetBtn");
+  const hudMenuBtn = document.getElementById("hudMenuBtn");
   const symmetryInput = document.getElementById("symmetryInput");
   const symmetryValueEl = document.getElementById("symmetryValue");
   const spinInput = document.getElementById("spinInput");
   const spinValueEl = document.getElementById("spinValue");
+
+  const overlay = document.getElementById("overlay");
+  const overlayTitle = document.getElementById("overlayTitle");
+  const overlaySubtitle = document.getElementById("overlaySubtitle");
+  const levelGrid = document.getElementById("levelGrid");
+  const startBtn = document.getElementById("startBtn");
+  const levelSelectBtn = document.getElementById("levelSelectBtn");
+  const resumeBtn = document.getElementById("resumeBtn");
+  const continueBtn = document.getElementById("continueBtn");
+  const restartBtn = document.getElementById("restartBtn");
+  const mainMenuBtn = document.getElementById("mainMenuBtn");
+  const levelButtons = Array.from(document.querySelectorAll(".level-btn"));
+
+  const STATES = {
+    TITLE: "TITLE",
+    LEVEL_SELECT: "LEVEL-SELECT",
+    PLAYING: "PLAYING",
+    PAUSED: "PAUSED",
+    LEVEL_COMPLETE: "LEVEL-COMPLETE",
+    GAME_OVER: "GAME-OVER",
+    VICTORY: "VICTORY",
+  };
+
+  const TOTAL_LEVELS = 3;
 
   const state = {
     width: 0,
@@ -18,7 +44,9 @@
     dpr: 1,
     cx: 0,
     cy: 0,
-    running: true,
+    mode: STATES.TITLE,
+    level: 1,
+    running: false,
     symmetry: Number(symmetryInput.value),
     spinSpeed: Number(spinInput.value),
     rotation: 0,
@@ -30,6 +58,64 @@
     fpsAccum: 0,
     fpsFrames: 0,
   };
+
+  function toggleEl(el, visible) {
+    el.classList.toggle("hidden", !visible);
+  }
+
+  function setState(nextMode) {
+    state.mode = nextMode;
+    state.running = nextMode === STATES.PLAYING;
+    statusBadge.textContent = nextMode;
+    statusBadge.classList.toggle("paused", nextMode === STATES.PAUSED);
+    levelDisplayEl.textContent = `${state.level}/${TOTAL_LEVELS}`;
+    toggleRunBtn.textContent = state.running ? "Pause" : "Resume";
+
+    const showOverlay = nextMode !== STATES.PLAYING;
+    toggleEl(overlay, showOverlay);
+    toggleEl(levelGrid, nextMode === STATES.LEVEL_SELECT);
+    toggleEl(startBtn, nextMode === STATES.TITLE);
+    toggleEl(levelSelectBtn, nextMode === STATES.TITLE);
+    toggleEl(resumeBtn, nextMode === STATES.PAUSED);
+    toggleEl(continueBtn, nextMode === STATES.LEVEL_COMPLETE && state.level < TOTAL_LEVELS);
+    toggleEl(
+      restartBtn,
+      nextMode === STATES.PAUSED ||
+        nextMode === STATES.GAME_OVER ||
+        nextMode === STATES.VICTORY ||
+        nextMode === STATES.LEVEL_COMPLETE
+    );
+    toggleEl(mainMenuBtn, nextMode !== STATES.TITLE);
+
+    if (nextMode === STATES.TITLE) {
+      overlayTitle.textContent = "Kaleido Centrifuge";
+      overlaySubtitle.textContent = "Stained-glass rose window simulation.";
+    } else if (nextMode === STATES.LEVEL_SELECT) {
+      overlayTitle.textContent = "Select Level";
+      overlaySubtitle.textContent = "Choose a rose window sector configuration.";
+    } else if (nextMode === STATES.PAUSED) {
+      overlayTitle.textContent = "Paused";
+      overlaySubtitle.textContent = `Level ${state.level} paused.`;
+    } else if (nextMode === STATES.LEVEL_COMPLETE) {
+      overlayTitle.textContent = "Level Complete";
+      overlaySubtitle.textContent = `Level ${state.level} cleared.`;
+    } else if (nextMode === STATES.GAME_OVER) {
+      overlayTitle.textContent = "Game Over";
+      overlaySubtitle.textContent = "The centrifuge destabilized.";
+    } else if (nextMode === STATES.VICTORY) {
+      overlayTitle.textContent = "Victory";
+      overlaySubtitle.textContent = "All rose window levels completed.";
+    }
+  }
+
+  function startLevel(levelNum) {
+    state.level = Math.max(1, Math.min(TOTAL_LEVELS, levelNum));
+    state.symmetry = 6 + state.level * 2;
+    symmetryInput.value = String(state.symmetry);
+    symmetryValueEl.textContent = String(state.symmetry);
+    seedSimulation();
+    setState(STATES.PLAYING);
+  }
 
   function resize() {
     state.dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -389,6 +475,7 @@
   }
 
   canvas.addEventListener("pointerdown", (e) => {
+    if (!state.running) return;
     state.pointerDown = true;
     injectFromPointer(e.clientX, e.clientY);
   });
@@ -398,20 +485,59 @@
   });
 
   canvas.addEventListener("pointermove", (e) => {
-    if (state.pointerDown) {
+    if (state.pointerDown && state.running) {
       injectFromPointer(e.clientX, e.clientY);
     }
   });
 
   toggleRunBtn.addEventListener("click", () => {
-    state.running = !state.running;
-    toggleRunBtn.textContent = state.running ? "Pause" : "Resume";
-    statusBadge.textContent = state.running ? "RUNNING" : "PAUSED";
-    statusBadge.classList.toggle("paused", !state.running);
+    if (state.mode === STATES.PLAYING) {
+      setState(STATES.PAUSED);
+    } else if (state.mode === STATES.PAUSED) {
+      setState(STATES.PLAYING);
+    }
   });
 
   resetBtn.addEventListener("click", () => {
-    seedSimulation();
+    startLevel(state.level);
+  });
+
+  hudMenuBtn.addEventListener("click", () => {
+    setState(STATES.TITLE);
+  });
+
+  startBtn.addEventListener("click", () => {
+    startLevel(state.level);
+  });
+
+  levelSelectBtn.addEventListener("click", () => {
+    setState(STATES.LEVEL_SELECT);
+  });
+
+  resumeBtn.addEventListener("click", () => {
+    setState(STATES.PLAYING);
+  });
+
+  continueBtn.addEventListener("click", () => {
+    if (state.level < TOTAL_LEVELS) {
+      startLevel(state.level + 1);
+    } else {
+      setState(STATES.VICTORY);
+    }
+  });
+
+  restartBtn.addEventListener("click", () => {
+    startLevel(state.level);
+  });
+
+  mainMenuBtn.addEventListener("click", () => {
+    setState(STATES.TITLE);
+  });
+
+  levelButtons.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      startLevel(Number(btn.dataset.level));
+    });
   });
 
   symmetryInput.addEventListener("input", () => {
@@ -436,5 +562,6 @@
 
   resize();
   seedSimulation();
+  setState(STATES.TITLE);
   requestAnimationFrame(loop);
 })();
