@@ -136,6 +136,25 @@
     overloadDecayRate: 18,
   };
 
+  const SENTRY_STATES = {
+    PATROL: "PATROL",
+    SUSPICIOUS: "SUSPICIOUS",
+    ALERT: "ALERT",
+    RESET: "RESET",
+  };
+
+  function createSentry(config = {}) {
+    return {
+      angle: config.angle ?? 0,
+      direction: config.direction ?? 1,
+      speed: config.speed ?? 0.45,
+      hearingRadius: config.hearingRadius ?? 58,
+      alertMeter: 0,
+      state: SENTRY_STATES.PATROL,
+      resetTimer: 0,
+    };
+  }
+
   const state = {
     width: 0,
     height: 0,
@@ -149,6 +168,7 @@
     spinSpeed: Number(spinInput.value),
     rotation: 0,
     units: [],
+    sentries: [],
     alignmentOffsetDeg: 0,
     misalignmentSeverity: 0,
     overload: 0,
@@ -221,6 +241,15 @@
     state.symmetry = config.symmetry;
     state.spinSpeed = config.spinSpeed;
     state.units = config.units.map((u) => createCentrifugeUnit(u));
+    const sentryCount = state.level === 1 ? 1 : state.level;
+    state.sentries = Array.from({ length: sentryCount }, (_, i) =>
+      createSentry({
+        angle: (i / sentryCount) * Math.PI * 2,
+        direction: i % 2 === 0 ? 1 : -1,
+        speed: 0.35 + state.level * 0.08,
+        hearingRadius: 52 + state.level * 6,
+      })
+    );
     state.alignmentOffsetDeg = 0;
     state.misalignmentSeverity = 0;
     state.overload = 0;
@@ -523,6 +552,40 @@
       state.overload = clamp(state.overload - ALIGNMENT.overloadDecayRate * dt, 0, 100);
     }
 
+    // Predictable central walkway sentry patrols & state transitions
+    const noiseLevel = state.misalignmentSeverity * 65 + (state.overload / 100) * 55;
+    for (let i = 0; i < state.sentries.length; i++) {
+      const sentry = state.sentries[i];
+      if (sentry.state === SENTRY_STATES.RESET) {
+        sentry.resetTimer -= dt;
+        sentry.alertMeter = clamp(sentry.alertMeter - 40 * dt, 0, 100);
+        if (sentry.resetTimer <= 0 && sentry.alertMeter <= 5) {
+          sentry.state = SENTRY_STATES.PATROL;
+        }
+        continue;
+      }
+
+      sentry.angle += sentry.direction * sentry.speed * dt;
+      if (noiseLevel > 28) {
+        sentry.alertMeter = clamp(sentry.alertMeter + (noiseLevel - 20) * 0.6 * dt, 0, 100);
+      } else {
+        sentry.alertMeter = clamp(sentry.alertMeter - 22 * dt, 0, 100);
+      }
+
+      if (sentry.alertMeter >= 70) {
+        sentry.state = SENTRY_STATES.ALERT;
+      } else if (sentry.alertMeter >= 30) {
+        sentry.state = SENTRY_STATES.SUSPICIOUS;
+      } else {
+        if (sentry.state === SENTRY_STATES.ALERT) {
+          sentry.state = SENTRY_STATES.RESET;
+          sentry.resetTimer = 1.5;
+        } else {
+          sentry.state = SENTRY_STATES.PATROL;
+        }
+      }
+    }
+
     if (state.overload >= 100 && state.mode === STATES.PLAYING) {
       setState(STATES.GAME_OVER);
     } else if (state.overload >= 65 && state.mode === STATES.PLAYING && controlHintEl && !routeFeedbackTimer) {
@@ -822,6 +885,63 @@
     ctx.restore();
   }
 
+  function drawSentries(ringRadius) {
+    const walkwayRadius = ringRadius * 0.23;
+    const stateColors = {
+      PATROL: "#67e8f9",
+      SUSPICIOUS: "#fbbf24",
+      ALERT: "#f87171",
+      RESET: "#94a3b8",
+    };
+
+    for (let i = 0; i < state.sentries.length; i++) {
+      const s = state.sentries[i];
+      const sx = Math.cos(s.angle) * walkwayRadius;
+      const sy = Math.sin(s.angle) * walkwayRadius;
+      const color = stateColors[s.state] || "#67e8f9";
+
+      // Hearing radius indicator
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(sx, sy, s.hearingRadius, 0, Math.PI * 2);
+      ctx.setLineDash([4, 4]);
+      ctx.strokeStyle =
+        s.state === SENTRY_STATES.ALERT
+          ? "rgba(248, 113, 113, 0.55)"
+          : s.state === SENTRY_STATES.SUSPICIOUS
+          ? "rgba(251, 191, 36, 0.4)"
+          : "rgba(103, 232, 249, 0.24)";
+      ctx.lineWidth = 1.25;
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Alert meter arc around sentry
+      if (s.alertMeter > 0) {
+        ctx.beginPath();
+        ctx.arc(sx, sy, 14, -Math.PI / 2, -Math.PI / 2 + (s.alertMeter / 100) * Math.PI * 2);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+      }
+
+      // Directional sentry chevron body
+      ctx.translate(sx, sy);
+      ctx.rotate(s.angle + (s.direction > 0 ? Math.PI / 2 : -Math.PI / 2));
+      ctx.beginPath();
+      ctx.moveTo(9, 0);
+      ctx.lineTo(-6, 6);
+      ctx.lineTo(-3, 0);
+      ctx.lineTo(-6, -6);
+      ctx.closePath();
+      ctx.fillStyle = color;
+      ctx.fill();
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 1.25;
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
   function render() {
     // Subtle trail fade
     ctx.fillStyle = "rgba(7, 8, 15, 0.22)";
@@ -833,6 +953,7 @@
     ctx.translate(state.cx, state.cy);
 
     drawRoseWindow(ringRadius);
+    drawSentries(ringRadius);
 
     // Kaleidoscopic mirrored slices for particles
     ctx.rotate(state.rotation);
