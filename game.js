@@ -394,6 +394,8 @@
 
     const maxRadius = Math.min(state.width, state.height) * 0.48;
     const centrifugal = 18 * state.spinSpeed;
+    const maxSpeed = 220;
+    const damping = Math.pow(0.992, dt * 60);
 
     for (let i = state.particles.length - 1; i >= 0; i--) {
       const p = state.particles[i];
@@ -401,14 +403,33 @@
       const nx = p.x / dist;
       const ny = p.y / dist;
 
-      // Outward centrifugal acceleration scaled by particle mass/inertia
+      // Controlled centrifugal + tangential force scaled by particle mass
       const accel = centrifugal / (p.mass || 1);
       p.vx += (nx * accel - ny * accel * 0.65) * dt;
       p.vy += (ny * accel + nx * accel * 0.65) * dt;
 
-      // Gentle damping for fluid motion
-      p.vx *= 0.992;
-      p.vy *= 0.992;
+      // Shard geometry & symmetry alignment trajectory influence
+      const angle = Math.atan2(p.y, p.x);
+      const nearestSpoke = Math.round(angle / sliceRad) * sliceRad;
+      const spokeOffset = angle - nearestSpoke;
+      const alignmentForce = (1 - state.misalignmentSeverity) * 14 * state.spinSpeed;
+      const scatterForce = state.misalignmentSeverity * 12 * state.spinSpeed;
+      const tangentialSign = spokeOffset >= 0 ? -1 : 1;
+
+      p.vx += (-ny * tangentialSign * alignmentForce + nx * Math.sin(spokeOffset * 4) * scatterForce) * dt;
+      p.vy += (nx * tangentialSign * alignmentForce + ny * Math.sin(spokeOffset * 4) * scatterForce) * dt;
+
+      // Framerate-independent damping
+      p.vx *= damping;
+      p.vy *= damping;
+
+      // Clamp velocity to keep simulation bounded and stable
+      const speed = Math.hypot(p.vx, p.vy);
+      if (speed > maxSpeed) {
+        const scale = maxSpeed / speed;
+        p.vx *= scale;
+        p.vy *= scale;
+      }
 
       p.x += p.vx * dt;
       p.y += p.vy * dt;
