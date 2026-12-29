@@ -40,6 +40,60 @@
 
   const TOTAL_LEVELS = 3;
 
+  const LEVEL_CONFIGS = [
+    {
+      level: 1,
+      symmetry: 8,
+      spinSpeed: 1.0,
+      units: [
+        { lane: 0, spinSpeed: 1.0, angularVelocity: 0.35, shardCount: 8, active: true },
+        { lane: 1, spinSpeed: 0.7, angularVelocity: -0.25, shardCount: 4, active: true },
+      ],
+    },
+    {
+      level: 2,
+      symmetry: 10,
+      spinSpeed: 1.3,
+      units: [
+        { lane: 0, spinSpeed: 1.2, angularVelocity: 0.45, shardCount: 10, active: true },
+        { lane: 1, spinSpeed: 0.9, angularVelocity: -0.35, shardCount: 5, active: true },
+        { lane: 2, spinSpeed: 0.6, angularVelocity: 0.25, shardCount: 5, active: true },
+      ],
+    },
+    {
+      level: 3,
+      symmetry: 12,
+      spinSpeed: 1.6,
+      units: [
+        { lane: 0, spinSpeed: 1.5, angularVelocity: 0.55, shardCount: 12, active: true },
+        { lane: 1, spinSpeed: 1.1, angularVelocity: -0.45, shardCount: 6, active: true },
+        { lane: 2, spinSpeed: 0.8, angularVelocity: 0.4, shardCount: 6, active: true },
+      ],
+    },
+  ];
+
+  function createCentrifugeUnit(config = {}) {
+    return {
+      position: { x: config.x || 0, y: config.y || 0 },
+      angularVelocity: config.angularVelocity ?? 0.35,
+      spinSpeed: config.spinSpeed ?? 1.0,
+      symmetryAxisAngle: config.symmetryAxisAngle ?? 0,
+      shardConfig: {
+        count: config.shardCount ?? 6,
+        innerRadiusRatio: config.innerRadiusRatio ?? 0.32,
+        outerRadiusRatio: config.outerRadiusRatio ?? 0.78,
+        palette: config.palette ?? [
+          "rgba(56, 189, 248, 0.16)",
+          "rgba(168, 85, 247, 0.15)",
+          "rgba(236, 72, 153, 0.14)",
+          "rgba(250, 204, 21, 0.12)",
+        ],
+      },
+      lane: config.lane ?? 0,
+      active: config.active ?? true,
+    };
+  }
+
   const state = {
     width: 0,
     height: 0,
@@ -52,6 +106,7 @@
     symmetry: Number(symmetryInput.value),
     spinSpeed: Number(spinInput.value),
     rotation: 0,
+    units: [],
     particles: [],
     maxParticles: 240,
     pointerDown: false,
@@ -112,9 +167,14 @@
 
   function startLevel(levelNum) {
     state.level = Math.max(1, Math.min(TOTAL_LEVELS, levelNum));
-    state.symmetry = 6 + state.level * 2;
+    const config = LEVEL_CONFIGS[state.level - 1] || LEVEL_CONFIGS[0];
+    state.symmetry = config.symmetry;
+    state.spinSpeed = config.spinSpeed;
+    state.units = config.units.map((u) => createCentrifugeUnit(u));
     symmetryInput.value = String(state.symmetry);
     symmetryValueEl.textContent = String(state.symmetry);
+    spinInput.value = String(state.spinSpeed);
+    spinValueEl.textContent = `${state.spinSpeed.toFixed(1)}x`;
     seedSimulation();
     setState(STATES.PLAYING);
   }
@@ -243,6 +303,12 @@
 
     state.hueBase = (state.hueBase + dt * 18) % 360;
     state.rotation += dt * 0.35 * state.spinSpeed;
+
+    for (let i = 0; i < state.units.length; i++) {
+      const unit = state.units[i];
+      if (!unit.active) continue;
+      unit.symmetryAxisAngle += unit.angularVelocity * state.spinSpeed * dt;
+    }
 
     const maxRadius = Math.min(state.width, state.height) * 0.48;
     const centrifugal = 18 * state.spinSpeed;
