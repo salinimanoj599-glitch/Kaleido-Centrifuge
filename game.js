@@ -214,6 +214,9 @@
     );
     toggleEl(mainMenuBtn, nextMode !== STATES.TITLE);
 
+    const totalSec = Math.floor(state.elapsedTime);
+    const timeStr = `${String(Math.floor(totalSec / 60)).padStart(2, "0")}:${String(totalSec % 60).padStart(2, "0")}`;
+
     if (nextMode === STATES.TITLE) {
       overlayTitle.textContent = "Kaleido Centrifuge";
       overlaySubtitle.textContent = "Stained-glass rose window simulation.";
@@ -222,16 +225,16 @@
       overlaySubtitle.textContent = "Choose a rose window sector configuration.";
     } else if (nextMode === STATES.PAUSED) {
       overlayTitle.textContent = "Paused";
-      overlaySubtitle.textContent = `Level ${state.level} paused.`;
+      overlaySubtitle.textContent = `Level ${state.level} paused · Score ${state.score} · ${timeStr}`;
     } else if (nextMode === STATES.LEVEL_COMPLETE) {
       overlayTitle.textContent = "Level Complete";
-      overlaySubtitle.textContent = `Level ${state.level} cleared.`;
+      overlaySubtitle.textContent = `Level ${state.level} cleared! Score ${state.score} · Time ${timeStr}`;
     } else if (nextMode === STATES.GAME_OVER) {
       overlayTitle.textContent = "Game Over";
-      overlaySubtitle.textContent = "The centrifuge destabilized.";
+      overlaySubtitle.textContent = `Centrifuge destabilized · Score ${state.score} · Time ${timeStr}`;
     } else if (nextMode === STATES.VICTORY) {
       overlayTitle.textContent = "Victory";
-      overlaySubtitle.textContent = "All rose window levels completed.";
+      overlaySubtitle.textContent = `All levels completed! Final Score ${state.score} · Time ${timeStr}`;
     }
   }
 
