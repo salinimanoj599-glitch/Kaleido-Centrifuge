@@ -1,9 +1,9 @@
 :root {
   --bg: #07080f;
-  --panel: rgba(12, 16, 30, 0.72);
-  --border: rgba(255, 255, 255, 0.14);
-  --text: #eef2ff;
-  --muted: #9aa5c4;
+  --panel: rgba(9, 12, 24, 0.88);
+  --border: rgba(255, 255, 255, 0.22);
+  --text: #f8fafc;
+  --muted: #cbd5e1;
   --accent: #67e8f9;
   --accent-strong: #22d3ee;
 }
@@ -94,8 +94,9 @@ body {
 .stats {
   display: flex;
   align-items: center;
-  gap: 14px;
-  font-size: 0.85rem;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 0.82rem;
   color: var(--muted);
 }
 

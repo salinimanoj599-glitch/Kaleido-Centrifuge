@@ -4,12 +4,12 @@
 
   const statusBadge = document.getElementById("statusBadge");
   const levelDisplayEl = document.getElementById("levelDisplay");
+  const hudSpinDisplayEl = document.getElementById("hudSpinDisplay");
   const objectiveDisplayEl = document.getElementById("objectiveDisplay");
-  const collectedDisplayEl = document.getElementById("collectedDisplay");
   const alignmentDisplayEl = document.getElementById("alignmentDisplay");
-  const overloadDisplayEl = document.getElementById("overloadDisplay");
-  const particleCountEl = document.getElementById("particleCount");
-  const fpsCountEl = document.getElementById("fpsCount");
+  const severityDisplayEl = document.getElementById("severityDisplay");
+  const scoreDisplayEl = document.getElementById("scoreDisplay");
+  const timeDisplayEl = document.getElementById("timeDisplay");
   const toggleRunBtn = document.getElementById("toggleRunBtn");
   const resetBtn = document.getElementById("resetBtn");
   const hudMenuBtn = document.getElementById("hudMenuBtn");
@@ -126,6 +126,8 @@
     overload: 0,
     collected: 0,
     collectedByType: { Ruby: 0, Sapphire: 0, Emerald: 0, Amethyst: 0 },
+    score: 0,
+    elapsedTime: 0,
     guideStep: 1,
     particles: [],
     maxParticles: 240,
@@ -196,6 +198,8 @@
     state.overload = 0;
     state.collected = 0;
     state.collectedByType = { Ruby: 0, Sapphire: 0, Emerald: 0, Amethyst: 0 };
+    state.score = 0;
+    state.elapsedTime = 0;
     state.guideStep = 1;
     updateGuideHint();
     symmetryInput.value = String(state.symmetry);
@@ -411,6 +415,8 @@
   }
 
   function update(dt) {
+    state.elapsedTime += dt;
+
     // Keyboard rotation with opposing-key cancellation
     const rotLeft = heldKeys.has("KeyA") || heldKeys.has("ArrowLeft");
     const rotRight = heldKeys.has("KeyD") || heldKeys.has("ArrowRight");
@@ -519,7 +525,8 @@
           p.state = "collected";
           state.collected += 1;
           state.collectedByType[p.type] = (state.collectedByType[p.type] || 0) + 1;
-          showRouteFeedback(`Correct: ${p.type} routed to matching collector!`, true);
+          state.score += 100;
+          showRouteFeedback(`Correct: ${p.type} routed (+100)!`, true);
           state.particles.splice(i, 1);
 
           if (state.mode === STATES.PLAYING && allObjectivesComplete()) {
@@ -781,7 +788,6 @@
     state.fpsAccum += dt;
     state.fpsFrames += 1;
     if (state.fpsAccum >= 0.4) {
-      fpsCountEl.textContent = String(Math.round(state.fpsFrames / state.fpsAccum));
       state.fpsAccum = 0;
       state.fpsFrames = 0;
     }
@@ -790,11 +796,16 @@
       update(dt);
     }
     render();
-    particleCountEl.textContent = String(state.particles.length);
-    collectedDisplayEl.textContent = String(state.collected);
+
+    const totalSec = Math.floor(state.elapsedTime);
+    const mins = String(Math.floor(totalSec / 60)).padStart(2, "0");
+    const secs = String(totalSec % 60).padStart(2, "0");
+    hudSpinDisplayEl.textContent = `${state.spinSpeed.toFixed(1)}x`;
     objectiveDisplayEl.textContent = formatObjectives();
     alignmentDisplayEl.textContent = `${state.alignmentOffsetDeg.toFixed(0)}°`;
-    overloadDisplayEl.textContent = `${Math.round(state.overload)}%`;
+    severityDisplayEl.textContent = `${Math.round(state.misalignmentSeverity * 100)}%`;
+    scoreDisplayEl.textContent = String(state.score);
+    timeDisplayEl.textContent = `${mins}:${secs}`;
 
     requestAnimationFrame(loop);
   }
