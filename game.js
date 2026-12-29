@@ -49,10 +49,12 @@
     {
       level: 1,
       symmetry: 8,
-      spinSpeed: 0.7,
+      spinSpeed: 0.6,
+      safeToleranceDeg: 16,
+      overloadRiseRate: 16,
       objectives: { Ruby: 2, Sapphire: 2, Emerald: 2, Amethyst: 2 },
       units: [
-        { lane: 0, spinSpeed: 0.7, angularVelocity: 0.25, shardCount: 8, active: true },
+        { lane: 0, spinSpeed: 0.6, angularVelocity: 0.2, shardCount: 8, active: true },
       ],
     },
     {
@@ -458,10 +460,13 @@
     state.alignmentOffsetDeg = maxOffsetDeg;
     state.misalignmentSeverity = activeCount > 0 ? totalSeverity / activeCount : 0;
 
-    if (maxOffsetDeg > ALIGNMENT.safeToleranceDeg) {
-      const excess = (maxOffsetDeg - ALIGNMENT.safeToleranceDeg) /
-        (ALIGNMENT.overloadThresholdDeg - ALIGNMENT.safeToleranceDeg);
-      state.overload = clamp(state.overload + clamp(excess, 0.15, 1.5) * ALIGNMENT.overloadRiseRate * dt, 0, 100);
+    const levelConfig = LEVEL_CONFIGS[state.level - 1] || LEVEL_CONFIGS[0];
+    const safeTol = levelConfig.safeToleranceDeg ?? ALIGNMENT.safeToleranceDeg;
+    const riseRate = levelConfig.overloadRiseRate ?? ALIGNMENT.overloadRiseRate;
+
+    if (maxOffsetDeg > safeTol) {
+      const excess = (maxOffsetDeg - safeTol) / (ALIGNMENT.overloadThresholdDeg - safeTol);
+      state.overload = clamp(state.overload + clamp(excess, 0.15, 1.5) * riseRate * dt, 0, 100);
     } else {
       state.overload = clamp(state.overload - ALIGNMENT.overloadDecayRate * dt, 0, 100);
     }
