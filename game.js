@@ -63,10 +63,29 @@
       spinSpeed: 1.0,
       safeToleranceDeg: 12,
       overloadRiseRate: 22,
-      objectives: { Ruby: 4, Sapphire: 4, Emerald: 4, Amethyst: 4 },
+      timeLimitSec: 120,
+      objectives: { Ruby: 2, Sapphire: 2, Emerald: 2, Amethyst: 2 },
       units: [
-        { lane: 0, spinSpeed: 1.1, angularVelocity: 0.35, shardCount: 10, innerRadiusRatio: 0.32, outerRadiusRatio: 0.58, active: true },
-        { lane: 1, spinSpeed: 0.85, angularVelocity: -0.28, shardCount: 10, innerRadiusRatio: 0.60, outerRadiusRatio: 0.82, active: true },
+        {
+          lane: 0,
+          spinSpeed: 1.1,
+          angularVelocity: 0.35,
+          shardCount: 10,
+          innerRadiusRatio: 0.32,
+          outerRadiusRatio: 0.58,
+          objectives: { Ruby: 2, Sapphire: 2 },
+          active: true,
+        },
+        {
+          lane: 1,
+          spinSpeed: 0.85,
+          angularVelocity: -0.28,
+          shardCount: 10,
+          innerRadiusRatio: 0.60,
+          outerRadiusRatio: 0.82,
+          objectives: { Emerald: 2, Amethyst: 2 },
+          active: true,
+        },
       ],
     },
     {
@@ -100,6 +119,7 @@
         ],
       },
       lane: config.lane ?? 0,
+      objectives: config.objectives ? { ...config.objectives } : null,
       collected: 0,
       collectedByType: { Ruby: 0, Sapphire: 0, Emerald: 0, Amethyst: 0 },
       targetAlignment: 0,
@@ -400,12 +420,34 @@
   }
 
   function formatObjectives() {
+    const hasLaneGoals = state.units.some((u) => u.objectives);
+    if (hasLaneGoals) {
+      return state.units
+        .filter((u) => u.objectives)
+        .map((u) => {
+          const parts = Object.entries(u.objectives).map(
+            ([type, target]) => `${type[0]} ${u.collectedByType[type] || 0}/${target}`
+          );
+          return `L${u.lane + 1}: ${parts.join(" ")}`;
+        })
+        .join(" | ");
+    }
     const obj = getLevelObjectives();
     const c = state.collectedByType;
     return `R ${c.Ruby}/${obj.Ruby} · S ${c.Sapphire}/${obj.Sapphire} · E ${c.Emerald}/${obj.Emerald} · A ${c.Amethyst}/${obj.Amethyst}`;
   }
 
   function allObjectivesComplete() {
+    const hasLaneGoals = state.units.some((u) => u.objectives);
+    if (hasLaneGoals) {
+      return state.units
+        .filter((u) => u.objectives)
+        .every((u) =>
+          Object.entries(u.objectives).every(
+            ([type, target]) => (u.collectedByType[type] || 0) >= target
+          )
+        );
+    }
     const obj = getLevelObjectives();
     return ORE_TYPES.every(({ type }) => (state.collectedByType[type] || 0) >= (obj[type] || 0));
   }
@@ -467,6 +509,10 @@
     state.misalignmentSeverity = activeCount > 0 ? totalSeverity / activeCount : 0;
 
     const levelConfig = LEVEL_CONFIGS[state.level - 1] || LEVEL_CONFIGS[0];
+    if (levelConfig.timeLimitSec && state.elapsedTime >= levelConfig.timeLimitSec && state.mode === STATES.PLAYING) {
+      setState(STATES.GAME_OVER);
+      return;
+    }
     const safeTol = levelConfig.safeToleranceDeg ?? ALIGNMENT.safeToleranceDeg;
     const riseRate = levelConfig.overloadRiseRate ?? ALIGNMENT.overloadRiseRate;
 
