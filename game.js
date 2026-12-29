@@ -220,35 +220,67 @@
     ctx.fillRect(0, 0, state.width, state.height);
   }
 
-  function spawnParticle(x, y, vx, vy, hueOffset = 0) {
+  const ORE_TYPES = [
+    { type: "Ruby", hue: 352, mass: 1.4, size: 4.5 },
+    { type: "Sapphire", hue: 215, mass: 1.1, size: 4.0 },
+    { type: "Emerald", hue: 152, mass: 0.9, size: 3.8 },
+    { type: "Amethyst", hue: 278, mass: 1.25, size: 4.2 },
+  ];
+
+  // Deterministic PRNG (Mulberry32) for reproducible ore spawning
+  function createRng(seed) {
+    let s = seed >>> 0;
+    return () => {
+      s += 0x6d2b79f5;
+      let t = Math.imul(s ^ (s >>> 15), 1 | s);
+      t ^= t + Math.imul(t ^ (t >>> 7), 61 | t);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  let rng = createRng(1337);
+
+  function spawnParticle(x, y, vx, vy, oreIndex) {
     if (state.particles.length >= state.maxParticles) {
       state.particles.shift();
     }
+    const idx =
+      typeof oreIndex === "number"
+        ? Math.abs(oreIndex) % ORE_TYPES.length
+        : Math.floor(rng() * ORE_TYPES.length);
+    const ore = ORE_TYPES[idx];
+    const jitter = 0.85 + rng() * 0.3;
+
     state.particles.push({
+      type: ore.type,
       x,
       y,
       vx,
       vy,
-      size: 2 + Math.random() * 3.5,
-      hue: (state.hueBase + hueOffset + Math.random() * 40) % 360,
+      size: ore.size * jitter,
+      mass: ore.mass,
+      inertia: ore.mass * ore.size,
+      state: "active",
+      hue: ore.hue,
       life: 1,
-      decay: 0.002 + Math.random() * 0.003,
+      decay: 0.002 + rng() * 0.0025,
     });
   }
 
   function seedSimulation() {
+    rng = createRng(1000 + state.level * 137);
     state.particles = [];
     const radius = Math.min(state.width, state.height) * 0.14;
     for (let i = 0; i < 64; i++) {
       const angle = (i / 64) * Math.PI * 2;
-      const dist = radius * (0.3 + Math.random() * 0.7);
-      const speed = 28 + Math.random() * 48;
+      const dist = radius * (0.3 + rng() * 0.7);
+      const speed = 28 + rng() * 48;
       spawnParticle(
         Math.cos(angle) * dist,
         Math.sin(angle) * dist,
         Math.cos(angle + Math.PI / 2) * speed,
         Math.sin(angle + Math.PI / 2) * speed,
-        i * 4
+        i
       );
     }
     const maxRadius = Math.min(state.width, state.height) * 0.48;
@@ -369,9 +401,10 @@
       const nx = p.x / dist;
       const ny = p.y / dist;
 
-      // Outward centrifugal acceleration + subtle tangential swirl
-      p.vx += (nx * centrifugal - ny * centrifugal * 0.65) * dt;
-      p.vy += (ny * centrifugal + nx * centrifugal * 0.65) * dt;
+      // Outward centrifugal acceleration scaled by particle mass/inertia
+      const accel = centrifugal / (p.mass || 1);
+      p.vx += (nx * accel - ny * accel * 0.65) * dt;
+      p.vy += (ny * accel + nx * accel * 0.65) * dt;
 
       // Gentle damping for fluid motion
       p.vx *= 0.992;
