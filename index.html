@@ -48,17 +48,17 @@
         <button id="resetBtn" type="button" class="btn">Restart</button>
         <button id="hudMenuBtn" type="button" class="btn">Menu</button>
 
-        <label class="control">
+        <label id="symmetryControl" class="control">
           <span>Symmetry <strong id="symmetryValue">8</strong></span>
           <input id="symmetryInput" type="range" min="3" max="16" step="1" value="8" />
         </label>
 
-        <label class="control">
+        <label id="spinControl" class="control">
           <span>Spin <strong id="spinValue">1.0x</strong></span>
           <input id="spinInput" type="range" min="0" max="3" step="0.1" value="1" />
         </label>
       </div>
-      <p class="hint">Move or drag on the canvas to inject particles</p>
+      <p id="controlHint" class="hint">Keys: A/D rotate · W/S spin · Q/E symmetry · P pause | Mouse: click/drag inject · wheel spin</p>
     </footer>
   </main>
 

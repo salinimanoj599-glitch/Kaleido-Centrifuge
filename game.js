@@ -9,8 +9,10 @@
   const toggleRunBtn = document.getElementById("toggleRunBtn");
   const resetBtn = document.getElementById("resetBtn");
   const hudMenuBtn = document.getElementById("hudMenuBtn");
+  const symmetryControl = document.getElementById("symmetryControl");
   const symmetryInput = document.getElementById("symmetryInput");
   const symmetryValueEl = document.getElementById("symmetryValue");
+  const spinControl = document.getElementById("spinControl");
   const spinInput = document.getElementById("spinInput");
   const spinValueEl = document.getElementById("spinValue");
 
@@ -189,7 +191,56 @@
     ctx.fillRect(0, 0, state.width, state.height);
   }
 
+  const LIMITS = {
+    symmetryMin: 3,
+    symmetryMax: 16,
+    spinMin: 0,
+    spinMax: 3,
+  };
+
+  function clamp(value, min, max) {
+    return Math.min(max, Math.max(min, value));
+  }
+
+  let feedbackTimer = null;
+  function flashControl(controlEl) {
+    symmetryControl.classList.remove("active");
+    spinControl.classList.remove("active");
+    if (controlEl) controlEl.classList.add("active");
+    if (feedbackTimer) clearTimeout(feedbackTimer);
+    feedbackTimer = setTimeout(() => {
+      symmetryControl.classList.remove("active");
+      spinControl.classList.remove("active");
+    }, 350);
+  }
+
+  function setSymmetry(nextValue) {
+    const clamped = clamp(Math.round(nextValue), LIMITS.symmetryMin, LIMITS.symmetryMax);
+    state.symmetry = clamped;
+    symmetryInput.value = String(clamped);
+    symmetryValueEl.textContent = String(clamped);
+    flashControl(symmetryControl);
+  }
+
+  function setSpinSpeed(nextValue) {
+    const clamped = Math.round(clamp(nextValue, LIMITS.spinMin, LIMITS.spinMax) * 10) / 10;
+    state.spinSpeed = clamped;
+    spinInput.value = String(clamped);
+    spinValueEl.textContent = `${clamped.toFixed(1)}x`;
+    flashControl(spinControl);
+  }
+
+  const heldKeys = new Set();
+
   function update(dt) {
+    // Keyboard rotation with opposing-key cancellation
+    const rotLeft = heldKeys.has("KeyA") || heldKeys.has("ArrowLeft");
+    const rotRight = heldKeys.has("KeyD") || heldKeys.has("ArrowRight");
+    if (rotLeft !== rotRight) {
+      const dir = rotRight ? 1 : -1;
+      state.rotation += dir * dt * 1.4;
+    }
+
     state.hueBase = (state.hueBase + dt * 18) % 360;
     state.rotation += dt * 0.35 * state.spinSpeed;
 
@@ -541,13 +592,51 @@
   });
 
   symmetryInput.addEventListener("input", () => {
-    state.symmetry = Number(symmetryInput.value);
-    symmetryValueEl.textContent = String(state.symmetry);
+    setSymmetry(Number(symmetryInput.value));
   });
 
   spinInput.addEventListener("input", () => {
-    state.spinSpeed = Number(spinInput.value);
-    spinValueEl.textContent = `${state.spinSpeed.toFixed(1)}x`;
+    setSpinSpeed(Number(spinInput.value));
+  });
+
+  canvas.addEventListener(
+    "wheel",
+    (e) => {
+      if (!state.running) return;
+      e.preventDefault();
+      const delta = e.deltaY < 0 ? 0.1 : -0.1;
+      setSpinSpeed(state.spinSpeed + delta);
+    },
+    { passive: false }
+  );
+
+  window.addEventListener("keydown", (e) => {
+    if (e.code === "KeyP" || e.code === "Escape") {
+      if (state.mode === STATES.PLAYING) setState(STATES.PAUSED);
+      else if (state.mode === STATES.PAUSED) setState(STATES.PLAYING);
+      return;
+    }
+
+    if (!state.running) return;
+    heldKeys.add(e.code);
+
+    if (e.code === "KeyW" || e.code === "ArrowUp") {
+      setSpinSpeed(state.spinSpeed + 0.1);
+    } else if (e.code === "KeyS" || e.code === "ArrowDown") {
+      setSpinSpeed(state.spinSpeed - 0.1);
+    } else if (e.code === "KeyE" || e.code === "BracketRight") {
+      setSymmetry(state.symmetry + 1);
+    } else if (e.code === "KeyQ" || e.code === "BracketLeft") {
+      setSymmetry(state.symmetry - 1);
+    }
+  });
+
+  window.addEventListener("keyup", (e) => {
+    heldKeys.delete(e.code);
+  });
+
+  window.addEventListener("blur", () => {
+    heldKeys.clear();
   });
 
   window.addEventListener("resize", resize);

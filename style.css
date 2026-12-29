@@ -145,6 +145,16 @@ body {
   gap: 8px;
   font-size: 0.82rem;
   color: var(--muted);
+  padding: 4px 8px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  transition: border-color 140ms ease, background 140ms ease, color 140ms ease;
+}
+
+.control.active {
+  color: var(--text);
+  border-color: var(--accent);
+  background: rgba(103, 232, 249, 0.14);
 }
 
 .control strong {
