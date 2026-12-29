@@ -4,6 +4,8 @@
 
   const statusBadge = document.getElementById("statusBadge");
   const levelDisplayEl = document.getElementById("levelDisplay");
+  const alignmentDisplayEl = document.getElementById("alignmentDisplay");
+  const overloadDisplayEl = document.getElementById("overloadDisplay");
   const particleCountEl = document.getElementById("particleCount");
   const fpsCountEl = document.getElementById("fpsCount");
   const toggleRunBtn = document.getElementById("toggleRunBtn");
@@ -94,6 +96,13 @@
     };
   }
 
+  const ALIGNMENT = {
+    safeToleranceDeg: 10,
+    overloadThresholdDeg: 45,
+    overloadRiseRate: 28,
+    overloadDecayRate: 18,
+  };
+
   const state = {
     width: 0,
     height: 0,
@@ -107,6 +116,9 @@
     spinSpeed: Number(spinInput.value),
     rotation: 0,
     units: [],
+    alignmentOffsetDeg: 0,
+    misalignmentSeverity: 0,
+    overload: 0,
     particles: [],
     maxParticles: 240,
     pointerDown: false,
@@ -171,6 +183,9 @@
     state.symmetry = config.symmetry;
     state.spinSpeed = config.spinSpeed;
     state.units = config.units.map((u) => createCentrifugeUnit(u));
+    state.alignmentOffsetDeg = 0;
+    state.misalignmentSeverity = 0;
+    state.overload = 0;
     symmetryInput.value = String(state.symmetry);
     symmetryValueEl.textContent = String(state.symmetry);
     spinInput.value = String(state.spinSpeed);
@@ -304,10 +319,45 @@
     state.hueBase = (state.hueBase + dt * 18) % 360;
     state.rotation += dt * 0.35 * state.spinSpeed;
 
+    let totalSeverity = 0;
+    let maxOffsetDeg = 0;
+    let activeCount = 0;
+    const sliceRad = (Math.PI * 2) / state.symmetry;
+
     for (let i = 0; i < state.units.length; i++) {
       const unit = state.units[i];
       if (!unit.active) continue;
+      activeCount += 1;
       unit.symmetryAxisAngle += unit.angularVelocity * state.spinSpeed * dt;
+
+      // Nearest target alignment spoke
+      const nearestIndex = Math.round(unit.symmetryAxisAngle / sliceRad);
+      const targetAngle = nearestIndex * sliceRad;
+      const offsetRad = unit.symmetryAxisAngle - targetAngle;
+      const offsetDeg = Math.abs((offsetRad * 180) / Math.PI);
+      const severity = clamp(offsetDeg / ALIGNMENT.overloadThresholdDeg, 0, 1);
+
+      unit.targetAlignment = targetAngle;
+      unit.currentOffset = offsetDeg;
+      unit.misalignmentSeverity = severity;
+
+      totalSeverity += severity;
+      if (offsetDeg > maxOffsetDeg) maxOffsetDeg = offsetDeg;
+    }
+
+    state.alignmentOffsetDeg = maxOffsetDeg;
+    state.misalignmentSeverity = activeCount > 0 ? totalSeverity / activeCount : 0;
+
+    if (maxOffsetDeg > ALIGNMENT.safeToleranceDeg) {
+      const excess = (maxOffsetDeg - ALIGNMENT.safeToleranceDeg) /
+        (ALIGNMENT.overloadThresholdDeg - ALIGNMENT.safeToleranceDeg);
+      state.overload = clamp(state.overload + clamp(excess, 0.15, 1.5) * ALIGNMENT.overloadRiseRate * dt, 0, 100);
+    } else {
+      state.overload = clamp(state.overload - ALIGNMENT.overloadDecayRate * dt, 0, 100);
+    }
+
+    if (state.overload >= 100 && state.mode === STATES.PLAYING) {
+      setState(STATES.GAME_OVER);
     }
 
     const maxRadius = Math.min(state.width, state.height) * 0.48;
@@ -479,14 +529,28 @@
     ctx.lineWidth = 1.75;
     ctx.stroke();
 
-    // Inner hub rosette
+    // Inner hub rosette with alignment status ring
+    const isSafe = state.alignmentOffsetDeg <= ALIGNMENT.safeToleranceDeg;
+    const isDanger = state.overload >= 70 || state.alignmentOffsetDeg >= ALIGNMENT.overloadThresholdDeg;
+    const statusColor = isDanger ? "#f87171" : isSafe ? "#6ee7b7" : "#fbbf24";
+
     ctx.beginPath();
     ctx.arc(0, 0, walkwayInner, 0, Math.PI * 2);
     ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
     ctx.fill();
-    ctx.strokeStyle = "rgba(103, 232, 249, 0.45)";
-    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = statusColor;
+    ctx.lineWidth = 2;
     ctx.stroke();
+
+    // Overload gauge arc inside hub
+    if (state.overload > 0) {
+      const endAngle = -Math.PI / 2 + (state.overload / 100) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, walkwayInner - 5, -Math.PI / 2, endAngle);
+      ctx.strokeStyle = statusColor;
+      ctx.lineWidth = 3;
+      ctx.stroke();
+    }
 
     // 5. Clear radial lane boundaries (lead caming spokes)
     for (let s = 0; s < state.symmetry; s++) {
@@ -577,6 +641,8 @@
     }
     render();
     particleCountEl.textContent = String(state.particles.length);
+    alignmentDisplayEl.textContent = `${state.alignmentOffsetDeg.toFixed(0)}°`;
+    overloadDisplayEl.textContent = `${Math.round(state.overload)}%`;
 
     requestAnimationFrame(loop);
   }
