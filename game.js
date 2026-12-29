@@ -4,6 +4,7 @@
 
   const statusBadge = document.getElementById("statusBadge");
   const levelDisplayEl = document.getElementById("levelDisplay");
+  const collectedDisplayEl = document.getElementById("collectedDisplay");
   const alignmentDisplayEl = document.getElementById("alignmentDisplay");
   const overloadDisplayEl = document.getElementById("overloadDisplay");
   const particleCountEl = document.getElementById("particleCount");
@@ -119,6 +120,8 @@
     alignmentOffsetDeg: 0,
     misalignmentSeverity: 0,
     overload: 0,
+    collected: 0,
+    collectedByType: { Ruby: 0, Sapphire: 0, Emerald: 0, Amethyst: 0 },
     particles: [],
     maxParticles: 240,
     pointerDown: false,
@@ -186,6 +189,8 @@
     state.alignmentOffsetDeg = 0;
     state.misalignmentSeverity = 0;
     state.overload = 0;
+    state.collected = 0;
+    state.collectedByType = { Ruby: 0, Sapphire: 0, Emerald: 0, Amethyst: 0 };
     symmetryInput.value = String(state.symmetry);
     symmetryValueEl.textContent = String(state.symmetry);
     spinInput.value = String(state.spinSpeed);
@@ -434,8 +439,25 @@
       p.x += p.vx * dt;
       p.y += p.vy * dt;
 
-      // Soft bounce inside centrifuge ring
+      // Outer collector ring detection & ore classification (prevent duplicate collection)
+      const collectorInner = maxRadius * 0.84;
       const newDist = Math.hypot(p.x, p.y);
+      if (p.state === "active" && newDist >= collectorInner) {
+        const twoPi = Math.PI * 2;
+        const relAngle = (((Math.atan2(p.y, p.x) - state.rotation) % twoPi) + twoPi) % twoPi;
+        const sector = Math.floor(relAngle / sliceRad) % state.symmetry;
+        const expectedOre = ORE_TYPES[sector % ORE_TYPES.length].type;
+
+        if (p.type === expectedOre) {
+          p.state = "collected";
+          state.collected += 1;
+          state.collectedByType[p.type] = (state.collectedByType[p.type] || 0) + 1;
+          state.particles.splice(i, 1);
+          continue;
+        }
+      }
+
+      // Soft bounce inside centrifuge ring
       if (newDist > maxRadius) {
         const bx = p.x / newDist;
         const by = p.y / newDist;
@@ -695,6 +717,7 @@
     }
     render();
     particleCountEl.textContent = String(state.particles.length);
+    collectedDisplayEl.textContent = String(state.collected);
     alignmentDisplayEl.textContent = `${state.alignmentOffsetDeg.toFixed(0)}°`;
     overloadDisplayEl.textContent = `${Math.round(state.overload)}%`;
 
