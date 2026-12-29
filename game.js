@@ -4,6 +4,7 @@
 
   const statusBadge = document.getElementById("statusBadge");
   const levelDisplayEl = document.getElementById("levelDisplay");
+  const objectiveDisplayEl = document.getElementById("objectiveDisplay");
   const collectedDisplayEl = document.getElementById("collectedDisplay");
   const alignmentDisplayEl = document.getElementById("alignmentDisplay");
   const overloadDisplayEl = document.getElementById("overloadDisplay");
@@ -49,6 +50,7 @@
       level: 1,
       symmetry: 8,
       spinSpeed: 0.7,
+      objectives: { Ruby: 2, Sapphire: 2, Emerald: 2, Amethyst: 2 },
       units: [
         { lane: 0, spinSpeed: 0.7, angularVelocity: 0.25, shardCount: 8, active: true },
       ],
@@ -57,6 +59,7 @@
       level: 2,
       symmetry: 10,
       spinSpeed: 1.3,
+      objectives: { Ruby: 4, Sapphire: 4, Emerald: 4, Amethyst: 4 },
       units: [
         { lane: 0, spinSpeed: 1.2, angularVelocity: 0.45, shardCount: 10, active: true },
         { lane: 1, spinSpeed: 0.9, angularVelocity: -0.35, shardCount: 5, active: true },
@@ -67,6 +70,7 @@
       level: 3,
       symmetry: 12,
       spinSpeed: 1.6,
+      objectives: { Ruby: 6, Sapphire: 6, Emerald: 6, Amethyst: 6 },
       units: [
         { lane: 0, spinSpeed: 1.5, angularVelocity: 0.55, shardCount: 12, active: true },
         { lane: 1, spinSpeed: 1.1, angularVelocity: -0.45, shardCount: 6, active: true },
@@ -378,6 +382,34 @@
 
   const heldKeys = new Set();
 
+  function getLevelObjectives() {
+    const config = LEVEL_CONFIGS[state.level - 1] || LEVEL_CONFIGS[0];
+    return config.objectives || { Ruby: 2, Sapphire: 2, Emerald: 2, Amethyst: 2 };
+  }
+
+  function formatObjectives() {
+    const obj = getLevelObjectives();
+    const c = state.collectedByType;
+    return `R ${c.Ruby}/${obj.Ruby} · S ${c.Sapphire}/${obj.Sapphire} · E ${c.Emerald}/${obj.Emerald} · A ${c.Amethyst}/${obj.Amethyst}`;
+  }
+
+  function allObjectivesComplete() {
+    const obj = getLevelObjectives();
+    return ORE_TYPES.every(({ type }) => (state.collectedByType[type] || 0) >= (obj[type] || 0));
+  }
+
+  let routeFeedbackTimer = null;
+  function showRouteFeedback(message, isCorrect) {
+    if (!controlHintEl) return;
+    controlHintEl.textContent = message;
+    controlHintEl.style.color = isCorrect ? "#6ee7b7" : "#fca5a5";
+    if (routeFeedbackTimer) clearTimeout(routeFeedbackTimer);
+    routeFeedbackTimer = setTimeout(() => {
+      controlHintEl.style.color = "";
+      updateGuideHint();
+    }, 900);
+  }
+
   function update(dt) {
     // Keyboard rotation with opposing-key cancellation
     const rotLeft = heldKeys.has("KeyA") || heldKeys.has("ArrowLeft");
@@ -487,8 +519,15 @@
           p.state = "collected";
           state.collected += 1;
           state.collectedByType[p.type] = (state.collectedByType[p.type] || 0) + 1;
+          showRouteFeedback(`Correct: ${p.type} routed to matching collector!`, true);
           state.particles.splice(i, 1);
+
+          if (state.mode === STATES.PLAYING && allObjectivesComplete()) {
+            setState(state.level >= TOTAL_LEVELS ? STATES.VICTORY : STATES.LEVEL_COMPLETE);
+          }
           continue;
+        } else {
+          showRouteFeedback(`Misrouted: ${p.type} hit ${expectedOre} collector.`, false);
         }
       }
 
@@ -753,6 +792,7 @@
     render();
     particleCountEl.textContent = String(state.particles.length);
     collectedDisplayEl.textContent = String(state.collected);
+    objectiveDisplayEl.textContent = formatObjectives();
     alignmentDisplayEl.textContent = `${state.alignmentOffsetDeg.toFixed(0)}°`;
     overloadDisplayEl.textContent = `${Math.round(state.overload)}%`;
 
